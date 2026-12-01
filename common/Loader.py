@@ -1,4 +1,5 @@
 import shutil
+import sys
 from itertools import cycle
 from threading import Thread
 from time import sleep
@@ -14,6 +15,8 @@ class Loader:
         self._end = end_description
         self._progress = ""
         self._success = True
+        # No animation when output is redirected (file, pipe)
+        self._animated = sys.stdout.isatty()
         self._thread = Thread(target=self._animate, daemon=True)
 
     def start(self):
@@ -24,6 +27,8 @@ class Loader:
         return self._thread.is_alive()
 
     def _animate(self):
+        if not self._animated:
+            return
         for c in cycle(self._steps):
             if self._done:
                 break
@@ -31,23 +36,30 @@ class Loader:
             sleep(self._timeout)
 
     def __enter__(self):
-        self.start()
+        return self.start()
 
     def progress(self, value, suffix: str = ""):
         self._progress = f" {value}{suffix}"
 
     def stop(self, result_description: str = None, success: bool = True):
+        # Idempotent: only the first call prints
+        if self._done:
+            return
         if result_description != None:
             self._end = result_description
         self._success = success
         self._done = True
-        cols = shutil.get_terminal_size().columns
-        print("\r" + " " * cols, end="", flush=True)
-        print(f"\r{'✅' if self._success else '❌'} {self._desc}{self._end}", flush=True)
+        # Wait for the last frame so nothing is drawn after the final message
+        if self._thread.is_alive():
+            self._thread.join()
+        if self._animated:
+            cols = shutil.get_terminal_size().columns
+            print("\r" + " " * cols, end="", flush=True)
+        print(f"{'\r' if self._animated else ''}{'✅' if self._success else '❌'} {self._desc}{self._end}", flush=True)
 
     def __exit__(self, exc_type, exc_value, tb):
-        # handle exceptions with those variables ^
-        self.stop()
+        # Failure on exception (short name), which is not swallowed
+        self.stop(None if exc_type is None else exc_type.__name__, exc_type is None)
 
 
 if __name__ == "__main__":

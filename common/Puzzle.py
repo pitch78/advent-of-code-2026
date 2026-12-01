@@ -67,10 +67,15 @@ class Puzzle:
             expected_result = self._expected_from_file()
         self.step_loader = Loader(f"Part#{self.step.value} {self.mode.value}").start()
         start = time()
-        if self.step == Step.STEP_1:
-            solution = self.solve_step1()
-        else:
-            solution = self.solve_step2()
+        try:
+            if self.step == Step.STEP_1:
+                solution = self.solve_step1()
+            else:
+                solution = self.solve_step2()
+        except BaseException as e:
+            # Never leave the spinner running (error or Ctrl-C)
+            self.step_loader.stop("interrupted" if isinstance(e, KeyboardInterrupt) else type(e).__name__, False)
+            raise
         end = time()
         must_exit, sum_up = self.__display_current_solution(expected_result, solution, end - start)
         self.step_loader.stop(sum_up, not must_exit)
@@ -112,27 +117,27 @@ class Puzzle:
         if not day_match or os.path.isfile("./.example2_checked") \
                 or (os.path.isfile("./input_test_2") and os.path.getsize("./input_test_2") > 0):
             return
-        loader = Loader("Looking for the part 2 example...").start()
-        page = AocClient.fetch_puzzle_page(int(day_match.group(1)), os.environ.get("AOC_SESSION"))
-        if page is None:
-            loader.stop("page not available", False)
-            return
-        example, rule = part2_example(page, part1_example(page)[0])
-        if rule == "part 2 not unlocked":
-            loader.stop(f"none ({rule})")
-            return
-        open("./.example2_checked", "w").close()
-        messages = []
-        if example is not None:
-            with open("./input_test_2", "w") as input_file:
-                input_file.write(example)
-            messages.append("input_test_2 written, please check it.")
-        else:
-            messages.append(f"no own example ({rule})")
-        # Own example: its answer. Same example as part 1: only if input_test comes from the tool (expected_test exists)
-        if example is not None or self.__file_not_empty("./expected_test"):
-            messages.append(self.__write_expected_2(page, example is not None))
-        loader.stop(" ".join(messages))
+        with Loader("Looking for the part 2 example...") as loader:
+            page = AocClient.fetch_puzzle_page(int(day_match.group(1)), os.environ.get("AOC_SESSION"))
+            if page is None:
+                loader.stop("page not available", False)
+                return
+            example, rule = part2_example(page, part1_example(page)[0])
+            if rule == "part 2 not unlocked":
+                loader.stop(f"none ({rule})")
+                return
+            open("./.example2_checked", "w").close()
+            messages = []
+            if example is not None:
+                with open("./input_test_2", "w") as input_file:
+                    input_file.write(example)
+                messages.append("input_test_2 written, please check it.")
+            else:
+                messages.append(f"no own example ({rule})")
+            # Own example: its answer. Same example as part 1: only if input_test comes from the tool (expected_test exists)
+            if example is not None or self.__file_not_empty("./expected_test"):
+                messages.append(self.__write_expected_2(page, example is not None))
+            loader.stop(" ".join(messages))
     @staticmethod
     def __file_not_empty(path: str) -> bool:
         return os.path.isfile(path) and os.path.getsize(path) > 0

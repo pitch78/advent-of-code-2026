@@ -42,9 +42,9 @@ def __create_new_puzzle_folder(new_puzzle_day_number) -> None:
     if (new_puzzle_day_number > 12 and current_aoc_year > 2024) or (new_puzzle_day_number > 24 and current_aoc_year < 2025):
         print("See you next year 🥳")
         exit()
-    folder_loader = Loader(f"Creating new folder for day {new_puzzle_day_number}...").start()
-    shutil.copytree('day_skeleton', f"day_{new_puzzle_day_number:02}")
-    folder_loader.stop("created.")
+    with Loader(f"Creating new folder for day {new_puzzle_day_number}...") as folder_loader:
+        shutil.copytree('day_skeleton', f"day_{new_puzzle_day_number:02}")
+        folder_loader.stop("created.")
 
 
 def __check_prod_input(new_puzzle_day_number):
@@ -56,15 +56,15 @@ def __check_test_input(day_number):
     # Never overwrite an existing input_test
     if __test_input_ok(day_number):
         return
-    loader = Loader(f"Looking for the example of day {day_number}...").start()
-    page = AocClient.fetch_puzzle_page(day_number, my_aoc_cookie)
-    example, rule = part1_example(page) if page else (None, "page not available")
-    if example is None:
-        loader.stop(f"not found ({rule}), fill input_test by hand", False)
-        return
-    with open(f"day_{day_number:02}/input_test", 'w') as input_file:
-        input_file.write(example)
-    loader.stop(f"written ({rule}), please check it.")
+    with Loader(f"Looking for the example of day {day_number}...") as loader:
+        page = AocClient.fetch_puzzle_page(day_number, my_aoc_cookie)
+        example, rule = part1_example(page) if page else (None, "page not available")
+        if example is None:
+            loader.stop(f"not found ({rule}), fill input_test by hand", False)
+            return
+        with open(f"day_{day_number:02}/input_test", 'w') as input_file:
+            input_file.write(example)
+        loader.stop(f"written ({rule}), please check it.")
     __write_expected(page, day_number)
 
 def __write_expected(page, day_number):
@@ -83,14 +83,14 @@ def __write_expected(page, day_number):
         print(f"expected_test written ({answer}, {how}), to check. If you switch input_test to another example, edit expected_test too.")
 
 def __dl_last_day_input(last_day):
-    dl_loader = Loader(f"Downloading input for day {last_day}...").start()
-    aoc_input_response = AocClient.get(f"day/{last_day}/input", my_aoc_cookie)
-    if aoc_input_response is None or aoc_input_response.status_code != 200:
-        dl_loader.stop(f"Not available", False)
-        return
-    with open(f"day_{last_day:02}/input", 'w') as input_file:
-        input_file.write(aoc_input_response.text)
-    dl_loader.stop()
+    with Loader(f"Downloading input for day {last_day}...") as dl_loader:
+        aoc_input_response = AocClient.get(f"day/{last_day}/input", my_aoc_cookie)
+        if aoc_input_response is None or aoc_input_response.status_code != 200:
+            dl_loader.stop(f"Not available", False)
+            return
+        with open(f"day_{last_day:02}/input", 'w') as input_file:
+            input_file.write(aoc_input_response.text)
+        dl_loader.stop()
 
 def __last_day_inputs_ok(last_day):
     return __test_input_ok(last_day) and __prod_input_ok(last_day)
