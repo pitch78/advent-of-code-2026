@@ -5,11 +5,11 @@ class TodaysPuzzle(Puzzle):
     def __init__(self) -> None:
         super().__init__()
 
-    def solve_step1(self) -> tuple[int | str | None, bool]:
-        return None, False
+    def solve_step1(self) -> int | str | None:
+        return None
 
-    def solve_step2(self) -> tuple[int | str | None, bool]:
-        return None, False
+    def solve_step2(self) -> int | str | None:
+        return None
 
 
 if __name__ == "__main__":

@@ -47,11 +47,11 @@ class Puzzle:
         self.step_loader = Loader(f"Part#{self.step.value} {self.mode.value}").start()
         start = time()
         if self.step == Step.STEP_1:
-            solution, found = self.solve_step1()
+            solution = self.solve_step1()
         else:
-            solution, found = self.solve_step2()
+            solution = self.solve_step2()
         end = time()
-        must_exit, sum_up = self.__display_current_solution(expected_result, solution, found, end - start)
+        must_exit, sum_up = self.__display_current_solution(expected_result, solution, end - start)
         self.step_loader.stop(sum_up, not must_exit)
         if must_exit:
             exit()
@@ -61,12 +61,12 @@ class Puzzle:
             self.step_loader.progress(value)
 
     # No response, no solution found
-    def solve_step1(self) -> tuple[str | None, bool]:
-        return None, False
+    def solve_step1(self) -> int | str | None:
+        return None
 
     # No response, no solution found
-    def solve_step2(self) -> tuple[str | None, bool]:
-        return None, False
+    def solve_step2(self) -> int | str | None:
+        return None
 
     def step1(self):
         self.__set_step(Step.STEP_1)
@@ -92,10 +92,12 @@ class Puzzle:
         if force_test_mode:
             self.test_mode()
 
-    def __display_current_solution(self, expected_result: int | None, solution: int, found: bool, duration: float):
-        if found and (expected_result is None or expected_result == solution):
+    def __display_current_solution(self, expected_result: int | None, solution: int | str | None, duration: float):
+        # TEST: found if equals expected_result. PROD: no expected value, found if a solution is returned
+        found = solution is not None and (expected_result is None or expected_result == solution)
+        if found:
             duration_str: str = "" if self.mode == Mode.TEST else f" (in {duration:.2f}s)"
             return False, f" {duration_str}: {solution}"
-        elif expected_result is not None and expected_result != solution:
+        elif solution is not None and expected_result is not None:
             return True, f" 😩: Got: {solution}, but {expected_result} expected"
         return True, f":\nYou can do it 💪🏻"
