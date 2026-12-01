@@ -1,7 +1,10 @@
-import os.path
+import os
+import re
 from time import time
 from typing import Callable, TypeVar
 
+from common import AocClient
+from common.AocExample import part1_example, part2_example, part2_expected
 from common.Loader import Loader
 from common.Mode import Mode
 from common.Step import Step
@@ -18,12 +21,27 @@ class Puzzle:
         self.step_loader: Loader | None = None
         self.load_data()
 
-    def load_data(self) -> None:
-        step_2_extension = ""
-        if self.step == Step.STEP_2 and os.path.exists(f"./input{'' if self.mode == Mode.PROD else '_test'}_2"):
-            step_2_extension = "_2"
+    def _input_path(self) -> str:
+        base = f"./input{'' if self.mode == Mode.PROD else '_test'}"
+        # Step 2 uses its own file only if it exists and is not empty
+        if self.step == Step.STEP_2 and os.path.isfile(f"{base}_2") and os.path.getsize(f"{base}_2") > 0:
+            return f"{base}_2"
+        return base
 
-        with open(f"./input{'' if self.mode == Mode.PROD else '_test'}{step_2_extension}", "r") as input_file:
+    # TEST only: expected_test (step 1) / expected_test_2 (step 2, no fallback). Missing or empty -> None
+    def _expected_from_file(self) -> int | str | None:
+        if self.mode != Mode.TEST:
+            return None
+        path = "./expected_test_2" if self.step == Step.STEP_2 else "./expected_test"
+        if not os.path.isfile(path):
+            return None
+        with open(path, "r") as expected_file:
+            raw = expected_file.read().strip()
+        if not raw:
+            return None
+        return int(raw) if re.fullmatch(r"-?\d+", raw) else raw
+    def load_data(self) -> None:
+        with open(self._input_path(), "r") as input_file:
             self.raw_items = [item for item in input_file.read().split(self.split_by)]
 
             # remove trailing blank lines
@@ -43,7 +61,10 @@ class Puzzle:
         return [list(line) if transform is None else [transform(column_index, line_index, item) for column_index, item in enumerate(line)] for line_index, line in enumerate(self.raw_items)]
 
     # Wrapper around, current day solvers. Handle execution timing and response display
-    def resolve(self, expected_result: int = None) -> None:
+    def resolve(self, expected_result: int | str | None = None) -> None:
+        # A manual value has priority over the expected_test file
+        if expected_result is None:
+            expected_result = self._expected_from_file()
         self.step_loader = Loader(f"Part#{self.step.value} {self.mode.value}").start()
         start = time()
         if self.step == Step.STEP_1:
@@ -72,6 +93,7 @@ class Puzzle:
         self.__set_step(Step.STEP_1)
 
     def step2(self):
+        self.__ensure_part2_example()
         self.__set_step(Step.STEP_2)
 
     def prod_mode(self):
@@ -83,6 +105,49 @@ class Puzzle:
     def dummy(self):
         pass
 
+    # Write input_test_2 from the puzzle page (part 2 is only visible once part 1 is solved). Never raises.
+    # .example2_checked: part 2 already analysed, do not fetch again
+    def __ensure_part2_example(self) -> None:
+        day_match = re.fullmatch(r"day_(\d{2})", os.path.basename(os.getcwd()))
+        if not day_match or os.path.isfile("./.example2_checked") \
+                or (os.path.isfile("./input_test_2") and os.path.getsize("./input_test_2") > 0):
+            return
+        loader = Loader("Looking for the part 2 example...").start()
+        page = AocClient.fetch_puzzle_page(int(day_match.group(1)), os.environ.get("AOC_SESSION"))
+        if page is None:
+            loader.stop("page not available", False)
+            return
+        example, rule = part2_example(page, part1_example(page)[0])
+        if rule == "part 2 not unlocked":
+            loader.stop(f"none ({rule})")
+            return
+        open("./.example2_checked", "w").close()
+        messages = []
+        if example is not None:
+            with open("./input_test_2", "w") as input_file:
+                input_file.write(example)
+            messages.append("input_test_2 written, please check it.")
+        else:
+            messages.append(f"no own example ({rule})")
+        # Own example: its answer. Same example as part 1: only if input_test comes from the tool (expected_test exists)
+        if example is not None or self.__file_not_empty("./expected_test"):
+            messages.append(self.__write_expected_2(page, example is not None))
+        loader.stop(" ".join(messages))
+    @staticmethod
+    def __file_not_empty(path: str) -> bool:
+        return os.path.isfile(path) and os.path.getsize(path) > 0
+    # Returns a short console message. Never overwrites a non-empty expected_test_2
+    def __write_expected_2(self, page: str, own_example: bool) -> str:
+        if self.__file_not_empty("./expected_test_2"):
+            return "expected_test_2 kept."
+        answer, how, warning = part2_expected(page, own_example)
+        if answer is None:
+            return f"expected answer not found ({how})."
+        if warning:
+            return f"{answer} found but depends on parameters ({warning}), not written."
+        with open("./expected_test_2", "w") as expected_file:
+            expected_file.write(answer + "\n")
+        return f"expected_test_2 written ({answer}, {how}), to check."
     def __set_mode(self, mode: Mode):
         self.mode = mode
         self.load_data()

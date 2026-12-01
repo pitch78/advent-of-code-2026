@@ -1,3 +1,4 @@
 /.idea/
 __pycache__/
 *.pyc
+day_*/.example2_checked
