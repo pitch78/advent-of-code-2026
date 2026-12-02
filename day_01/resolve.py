@@ -27,13 +27,8 @@ class TodaysPuzzle(Puzzle):
         self._id_counters[key] = self._id_counters.get(key, 0) + 1
 
     def _get_solution(self, reverse_items_order: bool = True) -> int:
-        # expected, simple sort, based on rules
-        # sorted_dict = dict(sorted(self._id_counters.items(), key=lambda counter_item: counter_item[1], reverse=reverse_items_order))
-
-        # extra sort not expected to match solutions...
-        sorted_dict = dict(sorted(self._id_counters.items(), key=lambda counter_item: ((-1 if reverse_items_order else 1) * counter_item[1], counter_item[0])))
-        key_list = [int(k) for k in list(sorted_dict.keys())[:3]]
-        return math.prod(key_list)
+        sorted_dict = dict(sorted(self._id_counters.items(), key=lambda counter_item: counter_item[1], reverse=reverse_items_order))
+        return math.prod(list(sorted_dict.keys())[:3])
 
 
 if __name__ == "__main__":
