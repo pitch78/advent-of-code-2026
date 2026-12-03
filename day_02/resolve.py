@@ -5,8 +5,8 @@ class TodaysPuzzle(Puzzle):
     position_values = {"r": 1, "o": 2, "y": 3, "g": 4, "b": 5, "v": 6}
 
     def __init__(self) -> None:
-        self.init_puzzle()
         super().__init__()
+        self.init_puzzle()
 
     def init_puzzle(self):
         self.current_pos = "r"
