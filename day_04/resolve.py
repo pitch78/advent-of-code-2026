@@ -3,7 +3,7 @@ from common.Puzzle import Puzzle
 WILDCARD = "?"
 
 
-def line_ok(pattern_line:str, original_line:str) -> bool:
+def line_ok(pattern_line: str, original_line: str) -> bool:
     for index in range(len(pattern_line)):
         if original_line[index] != WILDCARD and pattern_line[index] != original_line[index]:
             return False
@@ -30,6 +30,26 @@ def get_patterns_from(initial_patterns: list[str], possible_sub: list[str]) -> l
     return get_patterns_from(pattern_list, possible_sub)
 
 
+def solve_known_wildcard(line: str, pattern_size:int) -> str | None:
+    raw_pattern = list(line[:pattern_size])
+    line = line[pattern_size:]
+    while len(line) > 0:
+        current_slice = line[:pattern_size]
+        line = line[pattern_size:]
+        for index, char in enumerate(current_slice):
+            if char == WILDCARD:
+                continue
+
+            if raw_pattern[index] == WILDCARD:
+                raw_pattern[index] = char
+                continue
+
+            # conflict, incorrect suit => can't build a raw_pattern
+            if char != raw_pattern[index]:
+                return None
+    return "".join(raw_pattern)
+
+
 class TodaysPuzzle(Puzzle):
     def __init__(self) -> None:
         super().__init__()
@@ -46,15 +66,30 @@ class TodaysPuzzle(Puzzle):
                 total_instructions += 1
                 continue
             for pattern_size in range(min_pattern_size, len(line) + 1):
-                patterns = get_patterns_from([line[:pattern_size]], chars_in_line)
+                presolved_pattern = solve_known_wildcard(line, pattern_size)
+                if presolved_pattern is None:
+                    continue
+                patterns = get_patterns_from([presolved_pattern], chars_in_line)
                 pattern_validated = pattern_valid(patterns, line)
                 if pattern_validated is not None:
                     total_instructions += pattern_size
-                    print(f"{total_instructions}: {pattern_validated} ({pattern_size})")
                     break
         return total_instructions
 
     def solve_step2(self) -> int | str | None:
+        line = "".join(self.raw_items)
+        chars_set_in_line = set(line)
+        chars_set_in_line.discard(WILDCARD)
+        chars_in_line = list(chars_set_in_line)
+        min_pattern_size = len(chars_in_line)
+        for pattern_size in range(min_pattern_size, len(line) + 1):
+            presolved_pattern = solve_known_wildcard(line, pattern_size)
+            if presolved_pattern is None:
+                continue
+            patterns = get_patterns_from([presolved_pattern], chars_in_line)
+            pattern_validated = pattern_valid(patterns, line)
+            if pattern_validated is not None:
+                return pattern_size
         return None
 
 
