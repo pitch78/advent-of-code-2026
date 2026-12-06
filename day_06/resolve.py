@@ -10,10 +10,6 @@ class Direction(Enum):
     Left = 3
     Up = 4
 
-    def next(self) -> Direction:
-        suivante = (self.value % len(Direction)) + 1
-        return Direction(suivante)
-
 
 class TodaysPuzzle(Puzzle):
     def __init__(self) -> None:
@@ -39,30 +35,32 @@ class TodaysPuzzle(Puzzle):
 
     def solve_step1(self) -> int | str | None:
         self.initialize_puzzle()
-        for instruction in self.raw_items:
-            main_node, other_nodes = instruction.split("-")
-            for node in other_nodes.split(","):
-                self.links[main_node].append(node)
-                self.links[node].append(main_node)
-
-        for node, neighbors in self.links.items():
-            print(f"{node} -> {', '.join(neighbors)}")
-
+        self.register_links()
         self.corner_items = [node for node, neighbors in self.links.items() if len(neighbors) == 2]
-        print(self.corner_items)
+
         # 1) let's build borders like in real life puzzles
+        self.build_the_perimeter()
+        # 2) now we just need to fill up from top left to bottom right
+        self.fill_the_inside()
+        # 3) get the central value
+        return self.get_the_central_value()
+
+    def get_the_central_value(self) -> int:
+        return int(self.puzzle_grid[len(self.puzzle_grid) // 2][len(self.puzzle_grid[0]) // 2])
+
+    def build_the_perimeter(self):
         self.current_piece = self.corner_items[0]
         self.puzzle_grid[self.current_pos_y].append(self.current_piece)
         self.current_pos_x = 1
         while not self.border_done:
             self.find_next_border_piece()
-        print(self.puzzle_grid)
-        print("Border done")
-        # for item in border_items:
-        # 2) now we just need to fill up from top left to bottom right
-        self.fill_the_inside()
-        # 3) then get the middle value
-        return int(self.puzzle_grid[len(self.puzzle_grid) // 2][len(self.puzzle_grid[0]) // 2])
+
+    def register_links(self):
+        for instruction in self.raw_items:
+            main_node, other_nodes = instruction.split("-")
+            for node in other_nodes.split(","):
+                self.links[main_node].append(node)
+                self.links[node].append(main_node)
 
     def solve_step2(self) -> int | str | None:
         return None
