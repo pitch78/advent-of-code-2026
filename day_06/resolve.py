@@ -60,7 +60,9 @@ class TodaysPuzzle(Puzzle):
         print("Border done")
         # for item in border_items:
         # 2) now we just need to fill up from top left to bottom right
-        return None
+        self.fill_the_inside()
+        # 3) then get the middle value
+        return int(self.puzzle_grid[len(self.puzzle_grid) // 2][len(self.puzzle_grid[0]) // 2])
 
     def solve_step2(self) -> int | str | None:
         return None
@@ -75,9 +77,9 @@ class TodaysPuzzle(Puzzle):
                 continue
             self.current_piece = next_node
             break
-        self.add_piece_to_puzzle()
+        self.add_piece_to_puzzle_border()
 
-    def add_piece_to_puzzle(self):
+    def add_piece_to_puzzle_border(self):
         match self.current_direction:
             case Direction.Right:
                 self.puzzle_grid[self.current_pos_y].append(self.current_piece)
@@ -87,7 +89,7 @@ class TodaysPuzzle(Puzzle):
                 else:
                     self.current_pos_x += 1
             case Direction.Down:
-                self.puzzle_grid.append([""] * (self.current_pos_x+1))
+                self.puzzle_grid.append([""] * (self.current_pos_x + 1))
                 self.puzzle_grid[self.current_pos_y][self.current_pos_x] = self.current_piece
                 if self.current_piece in self.corner_items:
                     self.current_direction = Direction.Left
@@ -110,6 +112,16 @@ class TodaysPuzzle(Puzzle):
                     self.current_pos_y -= 1
 
         self.border_done = self.current_pos_x == 0 and self.current_pos_y == 0
+
+    def fill_the_inside(self):
+        for y in range(1, len(self.puzzle_grid) - 1):
+            for x in range(1, len(self.puzzle_grid[0]) - 1):
+                # looking for top left match
+                top_neighbor = self.links[self.puzzle_grid[y - 1][x]]
+                left_neighbor = self.links[self.puzzle_grid[y][x - 1]]
+                next = list(set(top_neighbor) & set(left_neighbor))
+                next.remove(self.puzzle_grid[y - 1][x - 1])
+                self.puzzle_grid[y][x] = next[0]
 
 
 if __name__ == "__main__":
