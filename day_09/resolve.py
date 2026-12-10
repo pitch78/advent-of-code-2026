@@ -37,8 +37,8 @@ class TodaysPuzzle(Puzzle):
                 for x, item in enumerate(row):
                     if item.type == TraceType.DAMAGED:
                         update_done |= self.try_to_infer(item)
-            self.display_grid()
-        return None
+        self.display_grid()
+        return self.compute_print_time()
 
     def solve_step2(self) -> int | str | None:
         return None
@@ -68,20 +68,52 @@ class TodaysPuzzle(Puzzle):
 
         possible = [t for t in TraceType if t not in (TraceType.UNKNOWN, TraceType.DAMAGED, TraceType.OBSTRUCTION)]
 
+        # one unique solution patterns based on what can
         if (item.item_left.type != TraceType.DAMAGED and item.item_left.type.allow_right and
-            item.item_right.type != TraceType.DAMAGED and item.item_right.type.allow_left):
+                item.item_right.type != TraceType.DAMAGED and item.item_right.type.allow_left):
             possible = [TraceType.HORIZONTAL]
-        if (item.item_top.type != TraceType.DAMAGED and item.item_top.type.allow_bottom and
-            item.item_bottom.type != TraceType.DAMAGED and item.item_bottom.type.allow_top):
+        elif (item.item_top.type != TraceType.DAMAGED and item.item_top.type.allow_bottom and
+                item.item_bottom.type != TraceType.DAMAGED and item.item_bottom.type.allow_top):
             possible = [TraceType.VERTICAL]
-        if not item.item_left.type.allow_right:
-            possible = [t for t in possible if not t.allow_left]
-        if not item.item_right.type.allow_left:
-            possible = [t for t in possible if not t.allow_right]
-        if not item.item_top.type.allow_bottom:
-            possible = [t for t in possible if not t.allow_top]
-        if not item.item_bottom.type.allow_top:
-            possible = [t for t in possible if not t.allow_bottom]
+        elif (item.item_right.type != TraceType.DAMAGED and item.item_right.type.allow_left and
+                item.item_bottom.type != TraceType.DAMAGED and item.item_bottom.type.allow_top):
+            possible = [TraceType.TOP_LEFT_CORNER]
+        elif (item.item_left.type != TraceType.DAMAGED and item.item_left.type.allow_right and
+                item.item_bottom.type != TraceType.DAMAGED and item.item_bottom.type.allow_top):
+            possible = [TraceType.TOP_RIGHT_CORNER]
+        elif (item.item_right.type != TraceType.DAMAGED and item.item_right.type.allow_left and
+                item.item_top.type != TraceType.DAMAGED and item.item_top.type.allow_bottom):
+            possible = [TraceType.BOTTOM_LEFT_CORNER]
+        elif (item.item_left.type != TraceType.DAMAGED and item.item_left.type.allow_right and
+                item.item_top.type != TraceType.DAMAGED and item.item_top.type.allow_bottom):
+            possible = [TraceType.BOTTOM_RIGHT_CORNER]
+        # one unique solution patterns based on what can't
+        elif not item.item_left.type.allow_right and not item.item_right.type.allow_left:
+            possible = [TraceType.VERTICAL]
+        elif not item.item_top.type.allow_bottom and not item.item_bottom.type.allow_top:
+            possible = [TraceType.HORIZONTAL]
+        elif (item.item_left.type == TraceType.OBSTRUCTION and (item.item_right.type.allow_left or item.item_right.type == TraceType.DAMAGED) and
+            item.item_top.type == TraceType.OBSTRUCTION and (item.item_bottom.type.allow_top or item.item_bottom.type == TraceType.DAMAGED)):
+            possible = [TraceType.TOP_LEFT_CORNER]
+        elif (item.item_left.type == TraceType.OBSTRUCTION and (item.item_right.type.allow_left or item.item_right.type == TraceType.DAMAGED) and
+            item.item_bottom.type == TraceType.OBSTRUCTION and (item.item_top.type.allow_bottom or item.item_top.type == TraceType.DAMAGED)):
+            possible = [TraceType.BOTTOM_LEFT_CORNER]
+        elif (item.item_right.type == TraceType.OBSTRUCTION and (item.item_left.type.allow_right or item.item_left.type == TraceType.DAMAGED) and
+            item.item_top.type == TraceType.OBSTRUCTION and (item.item_bottom.type.allow_top or item.item_bottom.type == TraceType.DAMAGED)):
+            possible = [TraceType.TOP_RIGHT_CORNER]
+        elif (item.item_right.type == TraceType.OBSTRUCTION and (item.item_left.type.allow_right or item.item_left.type == TraceType.DAMAGED) and
+            item.item_bottom.type == TraceType.OBSTRUCTION and (item.item_top.type.allow_bottom or item.item_top.type == TraceType.DAMAGED)):
+            possible = [TraceType.BOTTOM_RIGHT_CORNER]
+        else:
+            # inferring if possible
+            if not item.item_left.type.allow_right:
+                possible = [t for t in possible if not t.allow_left]
+            if not item.item_right.type.allow_left:
+                possible = [t for t in possible if not t.allow_right]
+            if not item.item_top.type.allow_bottom:
+                possible = [t for t in possible if not t.allow_top]
+            if not item.item_bottom.type.allow_top:
+                possible = [t for t in possible if not t.allow_bottom]
 
         # One unique solution, let's update the
         if len(possible) == 1:
@@ -93,6 +125,13 @@ class TodaysPuzzle(Puzzle):
         for row in self.grid:
             print("".join(item.type.value for item in row))
         print()
+
+    def compute_print_time(self) -> int:
+        total_print_time = 0
+        for y, row in enumerate(self.grid):
+            for x, item in enumerate(row):
+                total_print_time += item.type.print_time * (1 + y + 1000 * x)
+        return total_print_time
 
 
 if __name__ == "__main__":
