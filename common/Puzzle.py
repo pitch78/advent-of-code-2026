@@ -170,4 +170,4 @@ class Puzzle:
             return False, f" {duration_str}: {solution}"
         elif solution is not None and expected_result is not None:
             return True, f" 😩: Got: {solution}, but {expected_result} expected"
-        return True, f":\nYou can do it 💪🏻"
+        return True, f": ???\nYou can do it 💪🏻"
